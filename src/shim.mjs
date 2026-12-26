@@ -67,6 +67,42 @@ const PANEL_MAP = {
 };
 
 const collect = (r) => new Promise((res) => { const a = []; r.on('data', (c) => a.push(c)); r.on('end', () => res(a)); });
+
+// ── near-realtime balance label (minimal impact) ──
+// After each proxied model call we read the bridge's LOCAL quota cache (no
+// upstream request) and, if the total changed, atomically rewrite only
+// providerName in the ZCode config. ZCode hot-reloads within ~60s. Throttled.
+let lastBalanceWrite = 0;
+let lastTotal = null;
+let balanceTimer = null;
+async function pushBalance(now = false) {
+  if (!token) return;
+  const wait = lastBalanceWrite + 10_000 - Date.now();
+  if (wait > 0 && !now) {
+    if (!balanceTimer) balanceTimer = setTimeout(() => { balanceTimer = null; pushBalance(); }, wait);
+    return;
+  }
+  try {
+    const r = await fetch(`${BRIDGE_URL}/v1/quota`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return;
+    const q = await r.json();
+    if (typeof q.total !== 'number' || q.total === lastTotal) return;
+    const file = providerConfigPath();
+    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const rule = j?.config?.providerConfigRules?.providerRules?.find((x) => x.providerId === PROVIDER_ID);
+    if (!rule) return;
+    const soon = (q.packages || []).some((p) => p.expiresAt && new Date(String(p.expiresAt).replace(' ', 'T')) - Date.now() < 7 * 864e5 && p.remain > 0);
+    const name = `WorkBuddy ${Math.round(q.total * 100) / 100}分${soon ? ' ⚠️临期' : ''}`;
+    if (rule.providerName !== name) {
+      rule.providerName = name;
+      const tmp = file + '.bal.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(j, null, 2), 'utf8');
+      fs.renameSync(tmp, file);
+    }
+    lastTotal = q.total;
+    lastBalanceWrite = Date.now();
+  } catch { /* never break the proxied request path */ }
+}
 const proxyOnce = (port, p, method, headers, body) => new Promise((resolve, reject) => {
   const r = http.request({ host: '127.0.0.1', port, path: p, method, headers, timeout: 20000 }, async (res) => {
     resolve({ status: res.statusCode, body: Buffer.concat(await collect(res)) });
@@ -139,6 +175,9 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(up.statusCode, h); return res.end(buf);
   }
   res.writeHead(up.statusCode, h);
+  if (url.pathname === '/v1/chat/completions' || url.pathname === '/v1/messages' || url.pathname === '/v1/responses') {
+    up.on('end', () => pushBalance());
+  }
   up.pipe(res);
 });
 
