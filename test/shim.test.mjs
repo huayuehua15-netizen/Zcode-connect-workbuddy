@@ -5,7 +5,7 @@ import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 process.env.WB_TOKEN_FILE = path.join(here, 'fixtures', 'nonexistent');
-const { stripLabel, decorate } = await import('../src/shim.mjs');
+const { stripLabel, decorateLabel: decorate } = await import('../src/shim.mjs');
 
 test('stripLabel removes multiplier with/without space', () => {
   assert.equal(stripLabel('glm-5.3 ×0.69'), 'glm-5.3');

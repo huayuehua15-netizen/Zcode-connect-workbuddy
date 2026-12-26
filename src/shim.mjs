@@ -14,16 +14,9 @@ import { BRIDGE_PORT, BRIDGE_URL, SHIM_PORT, PROVIDER_ID, readToken, providerCon
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const token = readToken();
 
-/** Pure: strip a trailing ` ×N.NN` multiplier label. Returns the base id. */
-export function stripLabel(model) {
-  const m = /^(.+?)\s*×\s*[0-9.?]+$/.exec(String(model || ''));
-  return m ? m[1] : String(model || '');
-}
-/** Pure: decorate an id with its credit multiplier. */
-export function decorate(id, credits) {
-  if (typeof credits !== 'number') return id;
-  return `${id} ×${Math.round(credits * 100) / 100}`;
-}
+/** Pure helpers re-exported from labels.mjs for tests and reuse. */
+export { stripLabel, decorateLabel } from './labels.mjs';
+import { stripLabel, decorateLabel as decorate, formatBalanceName } from './labels.mjs';
 
 let catalog = null; // id -> credits
 let catalogAt = 0;
@@ -91,8 +84,7 @@ async function pushBalance(now = false) {
     const j = JSON.parse(fs.readFileSync(file, 'utf8'));
     const rule = j?.config?.providerConfigRules?.providerRules?.find((x) => x.providerId === PROVIDER_ID);
     if (!rule) return;
-    const soon = (q.packages || []).some((p) => p.expiresAt && new Date(String(p.expiresAt).replace(' ', 'T')) - Date.now() < 7 * 864e5 && p.remain > 0);
-    const name = `WorkBuddy ${Math.round(q.total * 100) / 100}分${soon ? ' ⚠️临期' : ''}`;
+    const name = formatBalanceName(q.total, q.packages);
     if (rule.providerName !== name) {
       rule.providerName = name;
       const tmp = file + '.bal.tmp';

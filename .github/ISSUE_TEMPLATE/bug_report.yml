@@ -1,0 +1,19 @@
+name: Bug report
+description: 安装/使用异常
+labels: bug
+body:
+  - type: markdown
+    value: |
+      本项目依赖非官方 WorkBuddy 桥，请先运行 `node bin/cli.mjs doctor` 并贴出输出。
+      **请勿粘贴任何 token / Cookie / 账号信息。**
+  - type: textarea
+    id: doctor
+    attributes:
+      label: doctor 输出
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes:
+      label: 现象与复现
+      description: 系统 / Node 版本 / ZCode 版本 / 桥版本 / 期望 vs 实际
+    validations: { required: true }

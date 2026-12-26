@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import { BRIDGE_URL, PROVIDER_ID, readToken, providerConfigPath } from './paths.mjs';
 import { loadConfig, atomicWrite, backupOnce } from './zcode-config.mjs';
+import { formatBalanceName, stripLabel, decorateLabel } from './labels.mjs';
 
 const token = readToken();
 if (!token) { console.error('no bridge token file; is the WorkBuddy bridge installed/started?'); process.exit(0); }
@@ -20,19 +21,17 @@ try { [q, catalog] = await Promise.all([fetchJson('/v1/quota'), fetchJson('/v1/m
 catch (e) { console.error('bridge unreachable (' + e.message + '); keeping previous labels'); process.exit(0); }
 
 if (typeof q.total !== 'number') { console.error('quota shape changed; abort'); process.exit(0); }
-const soon = (q.packages || []).some((p) => p.expiresAt && new Date(String(p.expiresAt).replace(' ', 'T')) - Date.now() < 7 * 864e5 && p.remain > 0);
-const name = `WorkBuddy ${Math.round(q.total * 100) / 100}分${soon ? ' ⚠️临期' : ''}`;
+const name = formatBalanceName(q.total, q.packages);
 
 const credits = Object.fromEntries((catalog.data || []).map((m) => [m.id, m.credits]));
-const fmt = (c) => String(Math.round(c * 100) / 100);
 
 const j = loadConfig(file);
 const rule = j.config.providerConfigRules.providerRules.find((x) => x.providerId === PROVIDER_ID);
 if (!rule?.config?.personalModelIds?.length) { console.error('provider missing or has no models; run `workbuddy-zcode install` first'); process.exit(1); }
 
 // Keep whatever base ids the user configured (strip any stale labels), then re-decorate.
-const bases = rule.config.personalModelIds.map((x) => x.replace(/\s*×\s*[0-9.?]+$/, ''));
-const decorated = bases.map((id) => (typeof credits[id] === 'number' ? `${id} ×${fmt(credits[id])}` : id));
+const bases = rule.config.personalModelIds.map(stripLabel);
+const decorated = bases.map((id) => decorateLabel(id, credits[id]));
 
 backupOnce(file);
 rule.providerName = name;
