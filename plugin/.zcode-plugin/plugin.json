@@ -1,0 +1,30 @@
+{
+  "name": "workbuddy-panel",
+  "version": "0.1.0",
+  "description": "WorkBuddy multi-account management panel inside ZCode: credit balance, daily check-in, dual-credential status, account pool controls.",
+  "description_i18n": {
+    "en": "WorkBuddy multi-account management panel inside ZCode: credit balance, daily check-in, dual-credential status, account pool controls.",
+    "zh-CN": "ZCode 内的 WorkBuddy 多账号管理面板：积分余额、每日签到、双凭据状态、协同池与账号管理。"
+  },
+  "author": { "name": "workbuddy-zcode-adapter" },
+  "license": "MIT",
+  "keywords": ["workbuddy", "credits", "accounts", "panel"],
+  "mcpServers": {
+    "app": {
+      "type": "stdio",
+      "command": "__NODE__",
+      "args": ["${ZCODE_PLUGIN_ROOT}/dist/server.mjs"]
+    }
+  },
+  "ui": {
+    "surfaces": [
+      {
+        "id": "panel",
+        "title": { "en": "WorkBuddy Accounts", "zh-CN": "WorkBuddy 账号面板" },
+        "server": "app",
+        "resourceUri": "ui://workbuddy-panel/panel.html",
+        "availability": "session"
+      }
+    ]
+  }
+}

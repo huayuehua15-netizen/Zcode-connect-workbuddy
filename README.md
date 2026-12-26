@@ -32,10 +32,10 @@ ZCode ──HTTP──> shim 127.0.0.1:8791 ──HTTP──> WorkBuddy 桥 127.
 ```bash
 git clone https://github.com/<you>/workbuddy-zcode-adapter
 cd workbuddy-zcode-adapter
-node bin/cli.mjs install
+node bin/cli.mjs install --panel-plugin
 ```
 
-install 会依次：探测桥 → 校验模型目录 → **备份** ZCode 配置 → 写入 Provider（不带 `templateId`，这是 ZCode 校验的硬要求）→ 注册 MCP 工具 → 注册开机自启（Windows HKCU Run + 每 30 分钟余额/倍率刷新任务；macOS LaunchAgent）→ 拉起 shim。
+install 会依次：探测桥 → 校验模型目录 → **备份** ZCode 配置 → 写入 Provider（不带 `templateId`，这是 ZCode 校验的硬要求）→ 注册 MCP 工具 → 注册开机自启（Windows HKCU Run + 每 30 分钟余额/倍率刷新任务；macOS LaunchAgent）→ 拉起 shim → **立即**应用余额标题与倍率标签 → （`--panel-plugin`）把 ZCode 内嵌账号面板插件注册进本地市场。
 
 完成后：打开 ZCode → 模型设置 → 点刷新（或重启 ZCode）→ 选 `deepseek-v4.1-flash ×0.11` 直接开聊。
 
@@ -88,9 +88,18 @@ ZCode 4.2.1 的个人 Provider 配置 schema 是 strict 的：模型条目只有
 | 401/额度错误 | 桥侧登录过期/风控，处理见上游 README；本层不重试不绕过 |
 | 倍率显示与实际不符 | 标签是快照，30 分钟自动刷新；急用 `balance` 手动刷 |
 
-## 可选：ZCode 内嵌账号面板（MCP App）
+## ZCode 内嵌账号面板（MCP App）
 
-`plugin/` 目录提供基于官方 `@modelcontextprotocol/ext-apps` 的会话面板插件（积分/签到/协同池管理）。构建与安装步骤见 `plugin/README.md`。需要本机已装 pnpm/npm 与网络拉包；不想折腾的话，浏览器面板 `http://127.0.0.1:8791/panel` 功能等价。
+`node bin/cli.mjs install --panel-plugin` 自动注册（预构建产物已随仓库分发，无需 pnpm；插件清单里的 node 路径在注册时替换为你本机 `process.execPath`）。注册后**完全退出 ZCode（含托盘）再重启**，在会话面板打开「WorkBuddy 账号面板」，或对话里让 agent 调 `workbuddy_panel`。`uninstall` 会精确移除该注册。手工方式见 `plugin/README.md`。
+
+## 多账号稳定性（桥侧能力，非本仓库实现）
+
+本仓库不实现登录/凭据/签到——这些都是上游桥自带的。推荐在桥控制台完成：
+
+1. **双凭据**：主号除桌面登录外，再做一次「插件登录（设备码）」，同账号 401/403 自动接管，桌面端退出登录不影响 ZCode 使用；
+2. **协同池**：开启 `failover`（异常换号），仅把你**自有**账号入池（上游红线：跨区不混池、他人账号禁止入池）；
+3. **账号存档**：保持默认开启，桌面端覆盖/删除登录文件后可找回；
+4. 签到结果一律以 WorkBuddy 客户端账号侧记录为准。
 
 ## License
 

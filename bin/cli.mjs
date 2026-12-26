@@ -12,6 +12,7 @@ import { spawnSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { BRIDGE_URL, SHIM_URL, BRIDGE_PORT, SHIM_PORT, PROVIDER_ID, NODE, readToken, providerConfigPath, zcodeCliConfigPath, backupDir } from '../src/paths.mjs';
 import { upsertProvider, removeProvider, upsertMcpServer, backupOnce } from '../src/zcode-config.mjs';
+import { registerPlugin, unregisterPlugin } from '../src/plugin-install.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
@@ -26,7 +27,7 @@ async function probe(url, p, headers = {}) {
 }
 const authHeaders = () => { const t = readToken(); return t ? { authorization: `Bearer ${t}` } : {}; };
 
-async function install({ noShim = false, models } = {}) {
+async function install({ noShim = false, panelPlugin = false, models } = {}) {
   console.log('workbuddy-zcode install');
   const bridge = await probe(BRIDGE_URL, '/v1/models', authHeaders());
   if (bridge !== 200) { bad(`bridge not usable on ${BRIDGE_URL} (HTTP ${bridge === 401 ? '401 — token file missing/wrong' : bridge === 0 ? 'offline' : bridge})`); console.log('\nStart the WorkBuddy bridge first — see README “前置条件”.'); process.exitCode = 1; return; }
@@ -71,6 +72,19 @@ async function install({ noShim = false, models } = {}) {
   }
   if (!noShim) { try { const r = await fetch(`${SHIM_URL}/v1/models?all=1`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(6000) }); if (r.ok) ok('shim serving decorated model ids'); } catch { info('shim not up yet — run: workbuddy-zcode start'); } }
 
+  // labels immediately (don't wait for the first scheduled task); child process so its exit() can't kill us
+  if (!noShim) {
+    const rb = spawnSync(NODE, [path.join(ROOT, 'src', 'balance-task.mjs')], { encoding: 'utf8', timeout: 30000 });
+    rb.status === 0 ? ok('balance + multiplier labels applied') : info('balance refresh deferred: ' + String(rb.stdout || rb.stderr || '').trim().slice(0, 120));
+  }
+
+  if (panelPlugin) {
+    try { const r = registerPlugin(path.join(ROOT, 'plugin')); ok('in-ZCode panel plugin registered: ' + r.id + ' (restart ZCode fully, tray included)'); }
+    catch (e) { bad('panel plugin registration failed: ' + e.message); }
+  } else {
+    info('in-ZCode panel not installed — add --panel-plugin, or use the browser panel at ' + SHIM_URL + '/panel');
+  }
+
   console.log('\nDone. In ZCode: 模型设置 → 刷新（或重启 ZCode）→ “WorkBuddy Bridge” 即可使用。');
   console.log('Panel (loopback): ' + SHIM_URL + '/panel   ·   Uninstall: workbuddy-zcode uninstall');
 }
@@ -81,6 +95,8 @@ async function uninstall() {
   console.log((removed ? '  ✓ provider removed: ' : '  · provider not present: ') + PROVIDER_ID);
   upsertMcpServer(PROVIDER_ID, null, null);
   ok('MCP server entry removed');
+  unregisterPlugin();
+  ok('panel plugin registration removed (if present)');
   autostartUninstall();
   ok('autostart entries removed');
   console.log('  · backups kept in ' + backupDir());
@@ -145,9 +161,9 @@ function autostartUninstall() {
 
 const cmd = process.argv[2] || 'doctor';
 const flags = process.argv.slice(3);
-if (cmd === 'install') await install({ noShim: flags.includes('--no-shim') });
+if (cmd === 'install') await install({ noShim: flags.includes('--no-shim'), panelPlugin: flags.includes('--panel-plugin') });
 else if (cmd === 'uninstall') await uninstall();
 else if (cmd === 'doctor') await doctor();
 else if (cmd === 'balance') await import('../src/balance-task.mjs');
 else if (cmd === 'start') { const { listen } = await import('../src/shim.mjs'); await listen(); }
-else console.log('usage: workbuddy-zcode <install|uninstall|doctor|start|balance> [--no-shim]');
+else console.log('usage: workbuddy-zcode <install|uninstall|doctor|start|balance> [--no-shim] [--panel-plugin]');
