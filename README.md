@@ -54,45 +54,45 @@
 ## 📦 前置条件
 
 1. **Node.js ≥ 18**（`node -v` 确认）。
-2. **WorkBuddy 本地桥已安装并运行**（这是凭据与模型目录的来源，本项目不实现登录）：
-   ```bash
-   git clone https://github.com/Ianzhyh/workbuddy-to-dsh
-   cd workbuddy-to-dsh
-   # Windows：双击 启动.cmd，或
-   node dashboard/server.mjs
-   ```
-   打开 `http://127.0.0.1:8792` 控制台完成登录（桌面端自动复用，或"插件登录"设备码授权）。
-   > ⚠️ **重要**：如果你想自定义桥的客户端身份（`WORKBUDDY_TURING_SDK_DIR` / `WORKBUDDY_APP_DIR` / `WORKBUDDY_APP_EXECUTABLE`），**必须在首次登录之前配好**。登录之后再换指纹会触发上游风控吊销会话（详见免责声明）。
+2. **一个 WorkBuddy 账号**（安装完成后浏览器里登录一次即可；装了 WorkBuddy 桌面端的 Windows 用户可自动复用登录态）。
 3. **ZCode 已安装**，且在「模型设置」里成功添加过至少一个自定义供应商（保证配置文件已生成）。
+
+> 上游桥（workbuddy-to-dsh）**已作为 npm 依赖内置**：`npm install` 自动带上，`install` 自动拉起——不需要你单独 clone 或手动启动。
 
 ## 🚀 安装教程
 
-### 方式一：一键安装（推荐）
+### 一键安装（推荐）
 
 ```bash
 git clone https://github.com/huayuehua15-netizen/Zcode-connect-workbuddy
 cd Zcode-connect-workbuddy
+npm install                                  # 同时装好上游桥（零额外依赖，MIT）
 node bin/cli.mjs install --panel-plugin
 ```
+
+首次运行若桥没在跑，install 会**自动启动内置的桥**并等待就绪；随后打开 `http://127.0.0.1:8792` 完成一次登录（桌面端自动复用，或"插件登录"设备码浏览器授权）——登录是你的账号授权，任何方案都省不掉这一步。
+
+> ⚠️ 如需自定义桥的客户端身份（`WORKBUDDY_TURING_SDK_DIR` / `WORKBUDDY_APP_DIR` / `WORKBUDDY_APP_EXECUTABLE`），**必须在首次登录之前**配好。登录之后中途换指纹会触发上游风控吊销整条会话（详见免责声明与故障排查）。
 
 正常输出长这样，每一行都是自检结果：
 
 ```
 workbuddy-zcode install
+  ✓ starting bundled WorkBuddy bridge…
   ✓ bridge reachable at http://127.0.0.1:8790
   ✓ local bridge token found (never printed)
   ✓ models: 11 verified against the live catalog
   ✓ provider config backed up to ~/.zcode/backup
   ✓ provider added: workbuddy-bridge -> http://127.0.0.1:8791/v1
   ✓ MCP tools registered in ZCode cli config
-  ✓ autostart registered (shim + 30-min balance refresh)
+  ✓ autostart registered (bridge + shim + 30-min balance refresh)
   ✓ balance + multiplier labels applied
   ✓ in-ZCode panel plugin registered (restart ZCode fully, tray included)
 ```
 
-然后：**打开 ZCode → 设置 → 模型设置 → 点刷新**（或重启 ZCode），选择 `WorkBuddy …分` 供应商开聊。
+完成后：**打开 ZCode → 设置 → 模型设置 → 点刷新**（或重启 ZCode），选择 `WorkBuddy …分` 供应商开聊。
 
-### 方式二：分步理解安装做了什么
+### 安装都做了什么（以及怎么撤销）
 
 | 步骤 | 写入位置 | 撤销方式 |
 |---|---|---|

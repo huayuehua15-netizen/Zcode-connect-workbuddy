@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { spawnSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { BRIDGE_URL, SHIM_URL, BRIDGE_PORT, SHIM_PORT, PROVIDER_ID, NODE, readToken, providerConfigPath, zcodeCliConfigPath, backupDir } from '../src/paths.mjs';
@@ -27,10 +28,37 @@ async function probe(url, p, headers = {}) {
 }
 const authHeaders = () => { const t = readToken(); return t ? { authorization: `Bearer ${t}` } : {}; };
 
+/** The upstream bridge ships as an npm dependency; console auto-starts the bridge. */
+function bundledBridge() {
+  try {
+    const req = createRequire(path.join(ROOT, 'package.json'));
+    const pkgJson = req.resolve('workbuddy-to-dsh/package.json');
+    return { dir: path.dirname(pkgJson), entry: path.join(path.dirname(pkgJson), 'dashboard', 'server.mjs') };
+  } catch { return null; }
+}
+async function startBundledBridge() {
+  const b = bundledBridge();
+  if (!b) { info('bundled bridge missing — run: npm install'); return false; }
+  const child = spawn(NODE, [b.entry], { cwd: b.dir, detached: true, stdio: 'ignore', windowsHide: true });
+  child.unref();
+  ok('starting bundled WorkBuddy bridge…');
+  for (let i = 0; i < 10; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    if ((await probe(BRIDGE_URL, '/v1/models', authHeaders())) !== 0) return true;
+  }
+  return false;
+}
+
 async function install({ noShim = false, panelPlugin = false, models } = {}) {
   console.log('workbuddy-zcode install');
-  const bridge = await probe(BRIDGE_URL, '/v1/models', authHeaders());
-  if (bridge !== 200) { bad(`bridge not usable on ${BRIDGE_URL} (HTTP ${bridge === 401 ? '401 — token file missing/wrong' : bridge === 0 ? 'offline' : bridge})`); console.log('\nStart the WorkBuddy bridge first — see README “前置条件”.'); process.exitCode = 1; return; }
+  let bridge = await probe(BRIDGE_URL, '/v1/models', authHeaders());
+  if (bridge === 0) {
+    // not running — try to start the bundled upstream bridge (npm dependency)
+    const started = await startBundledBridge();
+    if (started) { await new Promise((r) => setTimeout(r, 4000)); bridge = await probe(BRIDGE_URL, '/v1/models', authHeaders()); }
+  }
+  if (bridge === 401) { bad('bridge is running but the local token is missing/wrong — check WORKBUDDY_DATA_DIR / WB_TOKEN_FILE'); process.exitCode = 1; return; }
+  if (bridge !== 200) { bad(`bridge not usable on ${BRIDGE_URL} (HTTP ${bridge === 0 ? 'offline — npm install failed or the bridge could not start' : bridge})`); console.log('\nIf auto-start failed, run manually: node node_modules/workbuddy-to-dsh/dashboard/server.mjs\nthen open http://127.0.0.1:8792 and log in once. See README “前置条件”.'); process.exitCode = 1; return; }
   ok('bridge reachable at ' + BRIDGE_URL);
 
   const token = readToken();
@@ -122,7 +150,8 @@ function stopShim() {
 async function doctor() {
   console.log('workbuddy-zcode doctor');
   const b = await probe(BRIDGE_URL, '/v1/models', authHeaders());
-  b === 200 ? ok(`bridge ${BRIDGE_PORT}: answering`) : b === 401 ? bad(`bridge ${BRIDGE_PORT}: alive but token rejected — check WB_TOKEN_FILE`) : bad(`bridge ${BRIDGE_PORT}: HTTP ${b} — start the WorkBuddy bridge`);
+  b === 200 ? ok(`bridge ${BRIDGE_PORT}: answering`) : b === 401 ? bad(`bridge ${BRIDGE_PORT}: alive but token rejected — check WB_TOKEN_FILE`) : bad(`bridge ${BRIDGE_PORT}: HTTP ${b} — start it (npm install brings the bundled bridge: node node_modules/workbuddy-to-dsh/dashboard/server.mjs)`);
+  bundledBridge() ? ok('bundled bridge dependency present (workbuddy-to-dsh)') : info('bundled bridge dependency missing — run: npm install');
   const s = await probe(SHIM_URL, '/healthz');
   s === 200 ? ok(`shim ${SHIM_PORT}: answering`) : info(`shim ${SHIM_PORT}: not running (optional; run workbuddy-zcode start)`);
   const t = readToken();
@@ -144,20 +173,25 @@ async function doctor() {
 
 function autostartInstall() {
   const shimArgs = JSON.stringify(path.join(ROOT, 'src', 'shim.mjs')).replace(/\\/g, '\\\\');
+  const b = bundledBridge();
+  const bridgeArgs = b ? JSON.stringify(b.entry).replace(/\\/g, '\\\\') : null;
   if (process.platform === 'win32') {
     const r1 = spawnSync('reg', ['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', 'WorkBuddyZcodeShim', '/t', 'REG_SZ', '/d', `"${NODE}" ${shimArgs}`, '/f'], { stdio: 'ignore' });
     const bal = `"${NODE}" ${JSON.stringify(path.join(ROOT, 'src', 'balance-task.mjs')).replace(/\\/g, '\\\\')}`;
     const r2 = spawnSync('schtasks', ['/create', '/tn', 'WorkBuddyZcodeBalance', '/sc', 'minute', '/mo', '30', '/tr', bal, '/f'], { stdio: 'ignore' });
+    if (bridgeArgs) spawnSync('reg', ['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', 'WorkBuddyZcodeBridge', '/t', 'REG_SZ', '/d', `"${NODE}" ${bridgeArgs}`], { stdio: 'ignore' });
     return r1.status === 0 || r2.status === 0;
   }
   if (process.platform === 'darwin') {
-    const plist = (label, args) => `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>Label</key><string>${label}</string><key>ProgramArguments</key><array><string>${NODE}</string>${args.map((a) => `<string>${a}</string>`).join('')}</array><key>RunAtLoad</key><true/>${label.includes('Balance') ? '<key>StartInterval</key><integer>1800</integer>' : ''}<key>StandardOutPath</key><string>/tmp/${label}.log</string><key>StandardErrorPath</key><string>/tmp/${label}.log</string></dict></plist>`;
+    const plist = (label, args, interval) => `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>Label</key><string>${label}</string><key>ProgramArguments</key><array><string>${NODE}</string>${args.map((a) => `<string>${a}</string>`).join('')}</array><key>RunAtLoad</key><true/>${interval ? `<key>StartInterval</key><integer>${interval}</integer>` : ''}<key>StandardOutPath</key><string>/tmp/${label}.log</string><key>StandardErrorPath</key><string>/tmp/${label}.log</string></dict></plist>`;
     const dir = path.join(os.homedir(), 'Library', 'LaunchAgents');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'com.workbuddy.zcode-shim.plist'), plist('com.workbuddy.zcode-shim', [path.join(ROOT, 'src', 'shim.mjs')]));
-    fs.writeFileSync(path.join(dir, 'com.workbuddy.zcode-balance.plist'), plist('com.workbuddy.zcode-balance', [path.join(ROOT, 'src', 'balance-task.mjs')]));
-    spawnSync('launchctl', ['load', path.join(dir, 'com.workbuddy.zcode-shim.plist')], { stdio: 'ignore' });
-    spawnSync('launchctl', ['load', path.join(dir, 'com.workbuddy.zcode-balance.plist')], { stdio: 'ignore' });
+    const jobs = [['com.workbuddy.zcode-shim', [path.join(ROOT, 'src', 'shim.mjs')], null], ['com.workbuddy.zcode-balance', [path.join(ROOT, 'src', 'balance-task.mjs')], 1800]];
+    if (b) jobs.unshift(['com.workbuddy.zcode-bridge', [b.entry], null]);
+    for (const [label, args, interval] of jobs) {
+      fs.writeFileSync(path.join(dir, label + '.plist'), plist(label, args, interval));
+      spawnSync('launchctl', ['load', path.join(dir, label + '.plist')], { stdio: 'ignore' });
+    }
     return true;
   }
   return false;
@@ -165,10 +199,10 @@ function autostartInstall() {
 
 function autostartUninstall() {
   if (process.platform === 'win32') {
-    spawnSync('reg', ['delete', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', 'WorkBuddyZcodeShim', '/f'], { stdio: 'ignore' });
+    for (const v of ['WorkBuddyZcodeShim', 'WorkBuddyZcodeBridge']) spawnSync('reg', ['delete', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', v, '/f'], { stdio: 'ignore' });
     spawnSync('schtasks', ['/delete', '/tn', 'WorkBuddyZcodeBalance', '/f'], { stdio: 'ignore' });
   } else if (process.platform === 'darwin') {
-    for (const l of ['com.workbuddy.zcode-shim', 'com.workbuddy.zcode-balance']) {
+    for (const l of ['com.workbuddy.zcode-bridge', 'com.workbuddy.zcode-shim', 'com.workbuddy.zcode-balance']) {
       const f = path.join(os.homedir(), 'Library', 'LaunchAgents', l + '.plist');
       spawnSync('launchctl', ['unload', f], { stdio: 'ignore' });
       try { fs.rmSync(f); } catch { /* gone */ }

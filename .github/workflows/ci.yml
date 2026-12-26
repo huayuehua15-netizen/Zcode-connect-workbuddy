@@ -15,4 +15,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
+      - run: npm install --no-audit --no-fund
       - run: node --test test/shim.test.mjs test/zcode-config.test.mjs test/labels.test.mjs test/plugin-install.test.mjs
