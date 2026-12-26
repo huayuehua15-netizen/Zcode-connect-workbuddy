@@ -85,7 +85,7 @@ ZCode 4.2.1 的个人 Provider 配置 schema 是 strict 的：模型条目只有
 | ZCode 里所有自定义 Provider 消失 | 你手改过 `provider_config.json` 且带上了空 `templateId`（本工具不会）。看 `~/.zcode/v2/logs/<date>.log` 的 ZodError，恢复 `~/.zcode/backup/` 里的备份 |
 | 模型回复 404 | 行名标签被改坏（模型必须保持 `id ×数字` 形状）；跑 `balance` 重生成 |
 | shim 502 | 桥没在运行，先起桥（上游 `启动.cmd`） |
-| 401/额度错误 | 桥侧登录过期/风控，处理见上游 README；本层不重试不绕过 |
+| 401/额度错误 | 桥侧登录过期/风控，处理见上游 README；本层不重试不绕过。**特别注意**：上游 12153 风控会在“会话中途更换设备指纹”时吊销整链——`WORKBUDDY_TURING_SDK_DIR` / `WORKBUDDY_APP_DIR` / `WORKBUDDY_APP_EXECUTABLE` 这类身份环境变量**必须在首次登录之前配好**；被吊销后不要反复重登，等 ≥1 小时并优先在官方桌面客户端重新登录 |
 | 倍率显示与实际不符 | 标签是快照，30 分钟自动刷新；急用 `balance` 手动刷 |
 
 ## ZCode 内嵌账号面板（MCP App）
