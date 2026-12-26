@@ -2,22 +2,44 @@
 
 # Zcode-connect-workbuddy
 
-**把 WorkBuddy 的 60+ 个大模型，一条命令接进 ZCode**
+### 让 ZCode 直接用上 WorkBuddy 的 62 个模型——价格、余额、账号，全部透明
 
-模型选择器行内显示积分倍率 · 余额准实时刷新 · 多账号面板 · 零凭据外泄设计
+一条命令安装 · 模型行内显示积分倍率 · 余额准实时 · ZCode 内嵌多账号面板 · 可完整卸载
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A518-brightgreen)](https://nodejs.org)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS-blue)]()
 [![CI](https://github.com/huayuehua15-netizen/Zcode-connect-workbuddy/actions/workflows/ci.yml/badge.svg)](https://github.com/huayuehua15-netizen/Zcode-connect-workbuddy/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-16%20passed-success)]()
+[![Release](https://img.shields.io/github/v/release/huayuehua15-netizen/Zcode-connect-workbuddy)](https://github.com/huayuehua15-netizen/Zcode-connect-workbuddy/releases)
 
 </div>
 
 ---
 
-你在 ZCode 里选模型时，能看到每个模型**消耗积分的倍率**吗？能实时看到 WorkBuddy **余额**吗？
-官方做不到——ZCode 的模型列表只渲染模型 id。本项目用一个**本地薄适配层**把它变成现实：
+## 为什么需要它
+
+用 WorkBuddy 的模型跑 ZCode 不是新鲜事，但每个使用者都要撞这三堵墙：
+
+1. **选模型像开盲盒**——ZCode 的模型列表只显示 id，谁贵谁便宜、哪个免费，全靠自己背；
+2. **余额是黑盒**——积分还剩多少、哪个包快过期，必须切出工作区去别处查；
+3. **接入本身很劝退**——装桥、改配置、防手滑写坏供应商文件、想卸载找不到删了什么……
+
+本项目把这三件事收进**一条命令**：
+
+```bash
+npm install && node bin/cli.mjs install --panel-plugin
+```
+
+装完你在 ZCode 里看到的模型列表长这样——**行名就是价格**：
+
+| 你看到的 | 含义 |
+|---|---|
+| `hy4flash-free ×0` | 免费活动模型（夜间 0 消耗） |
+| `glm-5.3-flash ×0.08` | 轻量首选，倍率最低档 |
+| `deepseek-v4.1-flash ×0.11` | 日常主力 |
+| `glm-5.3 ×0.69` | 旗舰编码/Agent |
+
+Provider 标题实时显示余额（`WorkBuddy 1626.01分 ⚠️临期`），用完模型约 1 分钟自动更新；对话里问 agent"哪个模型便宜"即可实时作答。
 
 <table>
 <tr>
