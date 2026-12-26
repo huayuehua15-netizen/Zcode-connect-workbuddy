@@ -1,4 +1,4 @@
-# workbuddy-zcode-adapter
+# Zcode-connect-workbuddy
 
 把本机 **WorkBuddy 本地 API 桥**接入 **ZCode 自定义模型供应商** 的一条命令适配层：
 
