@@ -30,8 +30,8 @@ ZCode ──HTTP──> shim 127.0.0.1:8791 ──HTTP──> WorkBuddy 桥 127.
 ## 安装
 
 ```bash
-git clone https://github.com/<you>/workbuddy-zcode-adapter
-cd workbuddy-zcode-adapter
+git clone https://github.com/huayuehua15-netizen/Zcode-connect-workbuddy
+cd Zcode-connect-workbuddy
 node bin/cli.mjs install --panel-plugin
 ```
 
