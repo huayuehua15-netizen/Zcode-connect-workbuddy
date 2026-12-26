@@ -1,0 +1,22 @@
+name: Feature request
+description: 功能建议
+labels: enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么
+      description: 场景 + 现在的做法 + 不爽点
+    validations: { required: true }
+  - type: textarea
+    id: solution
+    attributes:
+      label: 期望的方案
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 属于哪一层
+      options:
+        - 本适配层（shim / 面板 / 安装器）
+        - 上游桥（workbuddy-to-dsh）——这类建议请同时提给上游
+        - ZCode 宿主限制（可能只能文档说明）
