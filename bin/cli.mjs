@@ -99,7 +99,24 @@ async function uninstall() {
   ok('panel plugin registration removed (if present)');
   autostartUninstall();
   ok('autostart entries removed');
+  stopShim();
   console.log('  · backups kept in ' + backupDir());
+}
+
+function stopShim() {
+  try {
+    if (process.platform === 'win32') {
+      const out = spawnSync('netstat', ['-ano', '-p', 'TCP'], { encoding: 'utf8' }).stdout || '';
+      const line = out.split('\n').find((l) => l.includes(`:${SHIM_PORT}`) && l.includes('LISTENING'));
+      const pid = line && line.trim().split(/\s+/).pop();
+      if (pid && /^\d+$/.test(pid)) { spawnSync('taskkill', ['/pid', pid, '/f'], { stdio: 'ignore' }); ok('shim stopped (pid ' + pid + ')'); return; }
+    } else {
+      const out = spawnSync('lsof', ['-ti', `tcp:${SHIM_PORT}`], { encoding: 'utf8' }).stdout || '';
+      const pid = out.trim().split('\n')[0];
+      if (pid) { process.kill(Number(pid), 'SIGTERM'); ok('shim stopped (pid ' + pid + ')'); return; }
+    }
+    info('shim not running');
+  } catch { info('could not stop shim automatically — kill the node process if needed'); }
 }
 
 async function doctor() {

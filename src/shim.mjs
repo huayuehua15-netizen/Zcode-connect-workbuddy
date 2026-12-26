@@ -102,10 +102,29 @@ const proxyOnce = (port, p, method, headers, body) => new Promise((resolve, reje
   r.on('error', reject); r.end(body);
 });
 
+/** Pure: true when a browser request clearly comes from another site.
+ *  Loopback services are reachable from any webpage the user visits, so the
+ *  panel and its mutating proxy routes must reject cross-origin traffic
+ *  (mirrors the bridge console's own Sec-Fetch-Site hardening). */
+export function isCrossSite(headers = {}) {
+  if (String(headers['sec-fetch-site'] || '') === 'cross-site') return true;
+  const origin = headers.origin || headers.referer || '';
+  if (!origin) return false; // CLI / server-side calls carry no Origin
+  try {
+    const o = new URL(origin);
+    return o.hostname !== '127.0.0.1' && o.hostname !== 'localhost' && o.hostname !== '[::1]' && o.hostname !== '::1';
+  } catch { return true; }
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${SHIM_PORT}`);
 
   if (url.pathname === '/healthz') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, catalog: catalog ? Object.keys(catalog).length : 0, tokenLoaded: !!token })); }
+
+  if (isCrossSite(req.headers) && (url.pathname.startsWith('/panel') || url.pathname === '/')) {
+    res.writeHead(403, { 'content-type': 'application/json' });
+    return res.end('{"error":"cross-site requests blocked"}');
+  }
 
   if (req.method === 'GET' && (url.pathname === '/panel' || (url.pathname === '/' && /text\/html/.test(req.headers.accept || '')))) {
     try {
