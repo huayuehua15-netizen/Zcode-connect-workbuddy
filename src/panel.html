@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WorkBuddy 多账号管理面板</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--line:#252a35;--tx:#d8dce5;--dim:#8a93a6;--ok:#3fb27f;--warn:#e6a23c;--bad:#e05c5c;--acc:#4c8dff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;padding:20px 24px 60px}
+h1{font-size:19px;margin:0 0 2px}h2{font-size:14px;margin:0 0 12px;color:var(--dim);font-weight:600}
+.sub{color:var(--dim);font-size:12px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi{font-size:24px;font-weight:700}.kpi small{font-size:12px;color:var(--dim);font-weight:400}
+.tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;border:1px solid var(--line);color:var(--dim)}
+.tag.ok{color:var(--ok);border-color:#2a4a3a}.tag.warn{color:var(--warn);border-color:#4a3c26}.tag.bad{color:var(--bad);border-color:#4a2a2a}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--dim);font-weight:600;font-size:12px}
+tr:last-child td{border-bottom:none}
+button,select,input{background:#1d222c;color:var(--tx);border:1px solid var(--line);border-radius:7px;padding:6px 12px;font-size:13px;cursor:pointer}
+button:hover{border-color:var(--acc)}button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.sw{position:relative;width:36px;height:20px;display:inline-block}
+.sw input{opacity:0;width:0;height:0}.sl{position:absolute;inset:0;background:#333a48;border-radius:20px;transition:.15s;cursor:pointer}
+.sl:before{content:"";position:absolute;width:14px;height:14px;left:3px;top:3px;background:#aab;border-radius:50%;transition:.15s}
+input:checked+.sl{background:var(--ok)}input:checked+.sl:before{transform:translateX(16px);background:#fff}
+.mono{font-family:Consolas,monospace}.dim{color:var(--dim)}
+#toast{position:fixed;bottom:20px;right:20px;background:#1d222c;border:1px solid var(--acc);padding:10px 16px;border-radius:8px;display:none}
+</style>
+</head>
+<body>
+<h1>WorkBuddy 多账号管理面板 <span class="tag" id="bridgeTag">桥：—</span></h1>
+<div class="sub">本机回环专用 · 数据每 60 秒自动刷新 · 令牌由本地 shim 注入，页面不接触密钥 · 上游为非官方通道，操作前请阅读账号页说明</div>
+
+<div class="grid">
+  <div class="card"><h2>积分总额</h2><div class="kpi" id="total">—</div><div class="dim" id="expiring"></div></div>
+  <div class="card"><h2>今日签到</h2><div class="kpi" id="checkin">—</div><div class="dim" id="checkinAt"></div></div>
+  <div class="card"><h2>凭据状态</h2><div class="kpi" id="authSrc">—</div><div class="dim" id="authExp"></div></div>
+  <div class="card"><h2>今日用量</h2><div class="kpi" id="todayCalls">—</div><div class="dim" id="todayCredit"></div></div>
+</div>
+
+<div class="sec">
+  <h2>协同池（自动换号）</h2>
+  <div class="row">
+    模式 <select id="poolMode"><option value="off">关闭</option><option value="failover">异常换号</option><option value="dispatch">多号协同</option></select>
+    策略 <select id="poolStrategy"><option value="smart">智能</option><option value="manual">手动</option></select>
+    429 连续 <input id="poolAfter" type="number" min="1" max="50" style="width:64px"> 次后换号
+    <button class="primary" onclick="savePool()">保存</button>
+    <span class="dim">401 / 额度耗尽一次即切；跨区账号永不混池</span>
+  </div>
+</div>
+
+<div class="sec">
+  <h2>账号列表（本机检测 + 存档）</h2>
+  <table><thead><tr><th>账号</th><th>区</th><th>凭据来源</th><th>余额</th><th>登录有效期</th><th>协同池</th><th>操作</th></tr></thead><tbody id="accRows"><tr><td colspan="7" class="dim">加载中…</td></tr></tbody></table>
+  <div class="row" style="margin-top:10px">
+    <button onclick="loadAll()">↻ 刷新</button>
+    <button onclick="manualCheckin()" id="ckBtn">手动签到一次</button>
+    <button onclick="addLogin()">添加插件登录（设备码）</button>
+  </div>
+  <div class="dim" id="accFoot" style="margin-top:8px;font-size:12px"></div>
+</div>
+
+<div id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const api = (p, opt) => fetch('/panel-api' + p, opt).then(r => r.json());
+const toast = (m) => { const t = $('toast'); t.textContent = m; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 3000); };
+const fmtD = (ms) => ms ? new Date(+ms).toLocaleDateString('zh-CN') : '—';
+let excluded = new Set();
+
+async function loadAll() {
+  const [q, a, p, c, h, u] = await Promise.all([
+    api('/quota').catch(() => null), api('/accounts').catch(() => null),
+    api('/pool').catch(() => null), api('/checkin').catch(() => null),
+    api('/health').catch(() => null), api('/usage').catch(() => null),
+  ]);
+  if (h && h.ok) { $('bridgeTag').textContent = '桥：运行中'; $('bridgeTag').className = 'tag ok';
+    $('authSrc').textContent = h.auth?.source === 'plugin' ? '插件' : '桌面';
+    $('authExp').textContent = '令牌至 ' + fmtD(h.auth?.expiresAt) + (h.auth?.expired ? '（已过期）' : '');
+    $('bridgeTag').title = '设备令牌 ' + (h.deviceToken?.available ? '可用' : '不可用');
+  } else { $('bridgeTag').textContent = '桥：离线'; $('bridgeTag').className = 'tag bad'; }
+  if (q) { $('total').innerHTML = Math.round(q.total * 100) / 100 + ' <small>分</small>';
+    const soon = (q.packages || []).filter(x => x.remain > 0 && x.expiresAt && new Date(x.expiresAt.replace(' ', 'T')) - Date.now() < 7 * 864e5);
+    $('expiring').textContent = soon.length ? '⚠ ' + soon.map(x => Math.round(x.remain) + '分至' + x.expiresAt.slice(5, 10)).join('，') : '无临期包'; }
+  if (c) { const ck = c.checkin || {}; const done = ck.lastResult === 'already' || ck.lastResult === 'ok' || ck.lastResult === 'claimed';
+    $('checkin').innerHTML = done ? '已领取 <small>✅</small>' : (ck.lastResult || '未签');
+    $('checkinAt').textContent = (ck.auto ? '自动签到开 · ' : '自动签到关 · ') + (ck.lastAt ? '最近 ' + new Date(ck.lastAt).toLocaleString('zh-CN') : ''); }
+  if (u && u.total) { $('todayCalls').textContent = u.total.calls + ' <small>次</small>'; $('todayCredit').textContent = '消耗 ' + (u.total.credit ?? 0) + ' 分 · 失败 ' + (u.total.failed ?? 0); }
+  if (p) { $('poolMode').value = p.mode || 'off'; $('poolStrategy').value = p.strategy || 'smart'; $('poolAfter').value = p.after || 10; excluded = new Set(p.excludedUids || []); }
+  if (a && a.accounts) {
+    $('accRows').innerHTML = a.accounts.map(x => {
+      const uid = x.userId || ''; const inPool = x.inPool !== false && !excluded.has(uid);
+      const src = x.effectiveSource === 'plugin' ? '插件' : x.effectiveSource === 'desktop' ? '桌面' : '—';
+      const dual = x.hasDesktop && x.hasPlugin;
+      const exp = dual ? '桌面 ' + fmtD(x.desktopExpiresAt) + ' / 插件 ' + fmtD(x.pluginExpiresAt) : fmtD(x.expiresAt);
+      const region = x.domain === 'www.workbuddy.ai' ? '🌐 国际' : '🇨🇳 CN';
+      return '<tr><td class="mono">' + (x.nickname || '匿名') + ' <span class="dim">' + uid.slice(0, 8) + '</span>' + (x.active ? ' <span class="tag ok">活动</span>' : '') + (dual ? ' <span class="tag">双凭据</span>' : '') + '</td><td>' + region + '</td><td>' + src + '</td><td>' + (x.balance ?? '—') + '</td><td>' + exp + '</td><td>' + (region.includes('国际') ? '<span class="tag">跨区隔离</span>' : '<label class="sw"><input type="checkbox" ' + (inPool ? 'checked' : '') + ' onchange="togglePool(\'' + uid + '\',this.checked)"><span class="sl"></span></label>') + '</td><td>' + (x.active ? '' : '<button onclick="setActive()">切为活动</button>') + '</td></tr>';
+    }).join('');
+    $('accFoot').textContent = '本机登录快照目录：' + (a.dir || '') + ' · 密文存档 ' + (a.archive?.count ?? 0) + ' 份（桌面端覆盖/删除后可找回） · 其余快照文件在 Public\\auth 目录，控制台账号页可见';
+  }
+}
+async function savePool() {
+  const r = await api('/pool', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: $('poolMode').value, strategy: $('poolStrategy').value, after: +$('poolAfter').value || undefined }) });
+  toast(r.ok ? '协同池设置已保存' : '保存失败：' + (r.error || '?')); loadAll();
+}
+async function togglePool(uid, on) {
+  const r = await api('/pool', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ toggleExcludeUid: uid, exclude: !on }) });
+  toast(r.ok ? (on ? '已加入协同池' : '已移出协同池') : '操作失败'); loadAll();
+}
+async function setActive(f) { toast('请在桥控制台「账号」页完成切换（涉及活动凭据变更，面板不代做）'); window.open('http://127.0.0.1:8792', '_blank'); }
+async function manualCheckin() { $('ckBtn').disabled = true; const r = await api('/checkin', { method: 'POST' }); toast(r.ok ? '签到请求完成：' + (r.status || (r.checkin && r.checkin.lastResult) || 'ok') + '（请到 WorkBuddy 客户端核对到账）' : '签到失败：' + (r.error || '?')); loadAll(); $('ckBtn').disabled = false; }
+function addLogin() { window.open('http://127.0.0.1:8792', '_blank'); toast('在控制台「账号」页点「插件登录」完成设备码授权'); }
+loadAll(); setInterval(loadAll, 60000);
+</script>
+</body>
+</html>

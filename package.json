@@ -1,0 +1,20 @@
+{
+  "name": "workbuddy-zcode-adapter",
+  "version": "0.1.0",
+  "description": "Connect the local WorkBuddy API bridge to ZCode as a custom model provider: one-command install, credit multiplier labels in the model picker, an in-ZCode account panel (MCP App), and a zero-credential local shim.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "bin": { "workbuddy-zcode": "bin/cli.mjs" },
+  "scripts": {
+    "install": "node bin/cli.mjs install",
+    "uninstall": "node bin/cli.mjs uninstall",
+    "doctor": "node bin/cli.mjs doctor",
+    "shim": "node src/shim.mjs",
+    "mcp": "node src/mcp-server.mjs",
+    "balance": "node src/balance-task.mjs",
+    "test": "node --test"
+  },
+  "keywords": ["zcode", "workbuddy", "openai-compatible", "local-bridge", "mcp"],
+  "dependencies": {}
+}
