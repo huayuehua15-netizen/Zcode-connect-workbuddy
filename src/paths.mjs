@@ -1,7 +1,7 @@
 // Path & environment resolution — no hardcoded user paths anywhere.
 // Override points (see .env.example):
 //   WB_BRIDGE_PORT / WB_SHIM_PORT / WORKBUDDY_DATA_DIR / WB_TOKEN_FILE
-//   ZCODE_DIR / WB_PROVIDER_ID / WB_SHIM_DISABLED
+//   ZCODE_DIR / WB_PROVIDER_ID
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
