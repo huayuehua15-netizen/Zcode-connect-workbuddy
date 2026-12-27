@@ -26,5 +26,13 @@
         "availability": "session"
       }
     ]
-  }
+  },
+  "slots": [
+    {
+      "id": "workbuddy-panel-entry",
+      "slot": "nav.primary",
+      "title": "WorkBuddy 账号面板",
+      "target": { "kind": "surface", "id": "panel" }
+    }
+  ]
 }
