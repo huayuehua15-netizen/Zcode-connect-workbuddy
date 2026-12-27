@@ -27,12 +27,13 @@
       }
     ]
   },
-  "slots": [
-    {
-      "id": "workbuddy-panel-entry",
-      "slot": "nav.primary",
-      "title": "WorkBuddy 账号面板",
-      "target": { "kind": "surface", "id": "panel" }
-    }
-  ]
+  "slots": {
+    "nav.primary": [
+      {
+        "id": "workbuddy-panel-entry",
+        "title": "WorkBuddy 账号面板",
+        "target": { "surface": "panel" }
+      }
+    ]
+  }
 }
