@@ -17,8 +17,8 @@ jobs:
             node: 22
           - os: windows-latest
             node: 22
-          - os: macos-latest
-            node: 22
+    # macOS 在免费计划的 runner 并发极低（经常排队超时），不在 CI 哨位内；
+    # 平台支持声明见 README，macOS 依赖 LaunchAgent 路径的单元测试与用户实测。
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:

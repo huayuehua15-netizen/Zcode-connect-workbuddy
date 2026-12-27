@@ -141,6 +141,8 @@ node bin/cli.mjs doctor
 
 ## 🏗️ 架构
 
+想深入理解每个设计决策（为什么倍率要编进 id、为什么不改桥、防御层次与已知边界），见 [docs/architecture.md](docs/architecture.md)。
+
 ```mermaid
 graph LR
     Z[ZCode<br/>自定义 Provider] -->|"OpenAI Chat Completions<br/>model = glm-5.3 ×0.69"| S["shim :8791<br/>剥倍率标签 / 装饰目录<br/>面板 + panel-api 代理"]
