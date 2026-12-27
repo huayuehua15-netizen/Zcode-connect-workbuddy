@@ -12263,8 +12263,16 @@ container holding the app. Specify either width or maxWidth, and either height o
   <div class="dim" style="margin-top:8px;font-size:11px">\u5FEB\u7167\u65F6\u95F4 ${S2.at ? new Date(S2.at).toLocaleString("zh-CN") : ""} \xB7 \u6570\u636E\u94FE\u8DEF\uFF1A\u9762\u677F\u2192\u63D2\u4EF6\u2192shim(8791)\u2192\u6865(8790)\uFF0C\u4EC5\u672C\u673A\u56DE\u73AF</div>`;
   }
   render();
-  refresh();
-  setInterval(refresh, 6e4);
+  (async () => {
+    try {
+      await app.connect();
+    } catch (e2) {
+      toast("\u4E0E\u5BBF\u4E3B\u63E1\u624B\u5931\u8D25\uFF1A" + (e2?.message || e2));
+      return;
+    }
+    refresh();
+    setInterval(refresh, 6e4);
+  })();
 })();
 /*! Bundled license information:
 

@@ -88,5 +88,8 @@ function render() {
 }
 
 render();
-refresh();
-setInterval(refresh, 60000);
+(async () => {
+  try { await app.connect(); } catch (e) { toast('与宿主握手失败：' + (e?.message || e)); return; }
+  refresh();
+  setInterval(refresh, 60000);
+})();
