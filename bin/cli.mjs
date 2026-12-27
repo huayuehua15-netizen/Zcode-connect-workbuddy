@@ -140,6 +140,22 @@ function desktopShortcut() {
     const desktop = path.join(os.homedir(), 'Desktop');
     if (!fs.existsSync(desktop)) return null;
     if (process.platform === 'win32') {
+      // prefer a real app window (Chrome/Edge --app): borderless, own taskbar icon
+      const candidates = [
+        path.join(process.env['ProgramFiles'] || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        path.join(process.env['LOCALAPPDATA'] || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+        path.join(process.env['ProgramFiles'] || 'C:\\Program Files', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+      ];
+      const browser = candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } });
+      const lnk = path.join(desktop, 'WorkBuddy Panel.lnk');
+      if (browser) {
+        const esc = (s) => s.replace(/'/g, "''");
+        const ps = `$ws = New-Object -ComObject WScript.Shell; $lnk = $ws.CreateShortcut('${esc(lnk)}'); $lnk.TargetPath = '${esc(browser)}'; $lnk.Arguments = '--app=${SHIM_URL}/panel --window-size=440,840'; $lnk.IconLocation = '${esc(browser)},0'; $lnk.Description = 'WorkBuddy account panel'; $lnk.Save()`;
+        const r = spawnSync('powershell', ['-NoProfile', '-Command', ps], { stdio: 'ignore', timeout: 30000 });
+        if (r.status === 0 && fs.existsSync(lnk)) return lnk;
+      }
       const f = path.join(desktop, 'WorkBuddy Panel.url');
       fs.writeFileSync(f, '[InternetShortcut]\r\nURL=' + SHIM_URL + '/panel\r\n', 'utf8');
       return f;
