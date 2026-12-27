@@ -113,6 +113,10 @@ async function install({ noShim = false, panelPlugin = false, models } = {}) {
     info('in-ZCode panel not installed — add --panel-plugin, or use the browser panel at ' + SHIM_URL + '/panel');
   }
 
+  // desktop shortcut for the panel (double-click convenience)
+  const sc = desktopShortcut();
+  if (sc) ok('desktop shortcut created: ' + sc);
+
   console.log('\nDone. In ZCode: 模型设置 → 刷新（或重启 ZCode）→ “WorkBuddy Bridge” 即可使用。');
   console.log('Panel (loopback): ' + SHIM_URL + '/panel   ·   Uninstall: workbuddy-zcode uninstall');
 }
@@ -129,6 +133,24 @@ async function uninstall() {
   ok('autostart entries removed');
   stopShim();
   console.log('  · backups kept in ' + backupDir());
+}
+
+function desktopShortcut() {
+  try {
+    const desktop = path.join(os.homedir(), 'Desktop');
+    if (!fs.existsSync(desktop)) return null;
+    if (process.platform === 'win32') {
+      const f = path.join(desktop, 'WorkBuddy Panel.url');
+      fs.writeFileSync(f, '[InternetShortcut]\r\nURL=' + SHIM_URL + '/panel\r\n', 'utf8');
+      return f;
+    }
+    if (process.platform === 'darwin') {
+      const f = path.join(desktop, 'WorkBuddy Panel.webloc');
+      fs.writeFileSync(f, `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>URL</key><string>${SHIM_URL}/panel</string></dict></plist>`, 'utf8');
+      return f;
+    }
+  } catch { /* best effort */ }
+  return null;
 }
 
 function stopShim() {
