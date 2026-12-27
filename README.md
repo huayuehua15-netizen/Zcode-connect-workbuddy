@@ -1,6 +1,14 @@
 <div align="center">
 
-# Zcode-connect-workbuddy
+<img src="assets/banner.svg" alt="Zcode-connect-workbuddy banner" width="100%">
+
+**简体中文** | [English](README.en.md)
+
+</div>
+
+---
+
+<div align="center">
 
 ### 让 ZCode 直接用上 WorkBuddy 的 62 个模型——价格、余额、账号，全部透明
 
