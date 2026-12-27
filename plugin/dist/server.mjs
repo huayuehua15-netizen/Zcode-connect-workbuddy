@@ -36745,7 +36745,7 @@ G(server, "WorkBuddy Panel", UI_URI, {}, async (uri) => ({
 }));
 j(server, "workbuddy_panel", {
   description: "\u6253\u5F00 WorkBuddy \u591A\u8D26\u53F7\u7BA1\u7406\u9762\u677F\uFF1A\u79EF\u5206\u4F59\u989D\u3001\u7B7E\u5230\u3001\u51ED\u636E\u72B6\u6001\u3001\u534F\u540C\u6C60\u4E0E\u8D26\u53F7\u5217\u8868\u3002",
-  _meta: { ui: { resourceUri: UI_URI } }
+  _meta: { ui: { resourceUri: UI_URI, entrypoints: [{ type: "global" }] } }
 }, async () => {
   const s = await snapshot();
   return { content: [{ type: "text", text: "WorkBuddy \u9762\u677F\u6570\u636E\u5DF2\u52A0\u8F7D" }], structuredContent: s };
